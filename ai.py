@@ -45,7 +45,8 @@ async def ASK_AI_funtion(call, role):
     request = {
         "model": "claude-haiku-5-5",
         "max_tokens": 400,
-        "system": INSTRUCTIONS + "\n\nVOICE_Promt:\n" + VOICE_PROMT  + "\n\nMENU AND NOTES:\n" + call["Static_Dynamic_Data"],  # already JSON text
+        "system": INSTRUCTIONS + "\n\nVOICE_Promt:\n" + VOICE_PROMT  + "\n\nMENU AND NOTES:\n"
+          + call["Static_Dynamic_Data"] + "\n\nDATABASE DESIGN:\n" + DB_DESIGN,
         "messages": call["chat"],
     }
     if role == "staff" or role == "customer":                         # only staff get the database design and the tool

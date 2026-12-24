@@ -3,6 +3,9 @@ import os
 from dotenv import load_dotenv 
 import mysql.connector
 
+
+
+
 load_dotenv(".env")
 
 def connect_to_database(database):

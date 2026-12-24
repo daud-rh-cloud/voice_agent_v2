@@ -1,0 +1,102 @@
+-- setup_restaurant.py replaces "roma" with the restaurant's name.
+-- Every table has an `id`, so code can compare rows before and after a change.
+CREATE DATABASE roma_static  CHARACTER SET utf8mb4;
+CREATE DATABASE roma_dynamic CHARACTER SET utf8mb4;
+
+-- ============ STATIC: the menu ============
+USE roma_static;
+
+CREATE TABLE dishes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  category VARCHAR(50),
+  price INT,
+  available BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB COMMENT='Everything a customer can order. category: pizza, burgare, sallad...';
+
+CREATE TABLE shared_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  available BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB COMMENT='Sauces, bases and breads used by many dishes';
+
+CREATE TABLE ingredients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  available BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB COMMENT='Raw ingredients, each exists once';
+
+-- removable = TRUE : can be left out, so the dish still sells when it is finished
+-- removable = FALSE: the dish cannot be sold without it
+CREATE TABLE dish_n_shared_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dish_id INT NOT NULL,
+  shared_item_id INT NOT NULL,
+  removable BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE (dish_id, shared_item_id),
+  FOREIGN KEY (dish_id) REFERENCES dishes(id) ON DELETE CASCADE,
+  FOREIGN KEY (shared_item_id) REFERENCES shared_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Link: which dish uses which shared item';
+
+CREATE TABLE dish_n_ingredients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dish_id INT NOT NULL,
+  ingredient_id INT NOT NULL,
+  removable BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE (dish_id, ingredient_id),
+  FOREIGN KEY (dish_id) REFERENCES dishes(id) ON DELETE CASCADE,
+  FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Link: which dish uses which ingredient directly';
+
+CREATE TABLE shared_item_n_ingredients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  shared_item_id INT NOT NULL,
+  ingredient_id INT NOT NULL,
+  removable BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE (shared_item_id, ingredient_id),
+  FOREIGN KEY (shared_item_id) REFERENCES shared_items(id) ON DELETE CASCADE,
+  FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Link: what a shared item is made of';
+
+-- Can this dish be ordered right now?
+CREATE VIEW dish_status AS
+SELECT d.id AS dish_id, d.name AS dish, d.category, d.price,
+       d.available AND COALESCE(SUM(NOT p.removable), 0) = 0 AS can_order,
+       GROUP_CONCAT(p.part ORDER BY p.part SEPARATOR ', ') AS finished_parts
+FROM dishes d
+LEFT JOIN (
+  SELECT l.dish_id, s.name AS part, l.removable
+  FROM dish_n_shared_items l JOIN shared_items s ON s.id = l.shared_item_id WHERE NOT s.available
+  UNION ALL
+  SELECT l.dish_id, i.name, l.removable
+  FROM dish_n_ingredients l JOIN ingredients i ON i.id = l.ingredient_id WHERE NOT i.available
+) p ON p.dish_id = d.id
+GROUP BY d.id, d.name, d.category, d.price, d.available;
+
+-- Written by code only, never by the AI. Holds the rows before and after each change, for undo.
+CREATE TABLE change_log (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  changes LONGTEXT NOT NULL,
+  undone BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ============ DYNAMIC: free text, same columns everywhere ============
+USE roma_dynamic;
+
+CREATE TABLE about (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  topic VARCHAR(100) NOT NULL,
+  note TEXT NOT NULL,
+  valid_until DATETIME NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Facts about the restaurant: hours, payment, delivery';
+
+CREATE TABLE menu_notes    LIKE about;
+CREATE TABLE faq           LIKE about;
+CREATE TABLE conversations LIKE about;
+CREATE TABLE other         LIKE about;
+ALTER TABLE menu_notes    COMMENT='Food info that fits no static table: lunch, specials, combos';
+ALTER TABLE faq           COMMENT='Questions customers ask that are not about food';
+ALTER TABLE conversations COMMENT='Call summaries, kept 3 days';
+ALTER TABLE other         COMMENT='Anything that fits nowhere else';

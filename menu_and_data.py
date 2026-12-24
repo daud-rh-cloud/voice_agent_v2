@@ -1,11 +1,10 @@
 """menu.py: reads both databases and builds the menu JSON for the AI."""
 import json
 import re
-
 from db import connect_to_database
 
 
-def load_menu_and_data(restaurant):
+def load_menu_and_data(restaurant,role):
     """Read <restaurant>_static, then <restaurant>_dynamic, and build the menu dict."""
 
     # The name becomes part of a database name, so only allow a-z and 0-9.
@@ -25,8 +24,6 @@ def load_menu_and_data(restaurant):
             static[table] = cur.fetchall()
     finally:
         conn.close()                                          # always close, even after an error
-
-
 
 
 

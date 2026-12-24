@@ -19,9 +19,10 @@ async def turn(request: Request):
 
     if conv_id not in CALLS:
         # ---- NEW conversation: load everything once, answer with a greeting ----
-        nummer = "0711"                                       # test number for now
+        nummer = "0711"    
+        role = "customer"                                        # test number for now
         restaurant = find_restaurant(phone_number=nummer)
-        Static_Dynamic_Data = load_menu_and_data(restaurant=restaurant)
+        Static_Dynamic_Data = load_menu_and_data(restaurant=restaurant, role=role )
         CALLS[conv_id] = {"restaurant": restaurant, "Static_Dynamic_Data": Static_Dynamic_Data, "chat": []}
 
         answer = f"Hej och välkommen till {restaurant}!"
