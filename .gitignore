@@ -1,0 +1,68 @@
+# --- Secrets and credentials ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.ipynb_checkpoints/
+
+# --- Docker ---
+# Commit Dockerfile and compose.yaml; ignore only personal overrides
+docker-compose.override.yml
+compose.override.yaml
+
+# --- Kubernetes ---
+# Cluster credentials
+kubeconfig
+*.kubeconfig
+.kube/
+
+# --- Terraform ---
+# State can contain secrets in plain text.
+# Commit .terraform.lock.hcl: it pins provider versions.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!example.tfvars
+*.tfplan
+crash.log
+crash.*.log
+
+# --- Azure ---
+.azure/
+# Azure Functions local settings (often hold connection strings)
+local.settings.json
+
+# --- Logs and temporary files ---
+*.log
+*.tmp
+*.swp
+*~
+
+# --- Editors and OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
