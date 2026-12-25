@@ -38,21 +38,30 @@ CHANGE_TOOL = {
         "required": ["database", "sql"],
     },
 }
+WEB_SEARCH_TOOL = {
+    "type": "web_search_20250305",
+    "name": "web_search",
+    "max_uses": 2,                      # limit searches per answer: each one costs time and money
+}
+
 
 
 # Send everything to Claude. Returns Claude's response.
 async def ASK_AI_funtion(call, role):
     request = {
-        "model": "claude-haiku-5-5",
+        "model":"claude-sonnet-5-5",
         "max_tokens": 400,
         "system": INSTRUCTIONS + "\n\nVOICE_Promt:\n" + VOICE_PROMT  + "\n\nMENU AND NOTES:\n"
           + call["Static_Dynamic_Data"] + "\n\nDATABASE DESIGN:\n" + DB_DESIGN,
         "messages": call["chat"],
     }
-    if role == "staff" or role == "customer":                         # only staff get the database design and the tool
-        request["system"] += "\n\nDATABASE DESIGN:\n" + DB_DESIGN
-        request["tools"] = [CHANGE_TOOL]
-    return await claude.messages.create(**request)
+
+
+    request["tools"] = [WEB_SEARCH_TOOL]                     # customers
+    if role == "staff":
+        request["tools"] = [WEB_SEARCH_TOOL, CHANGE_TOOL] 
+
+        return await claude.messages.create(**request)
 
 
 async def ASK_and_Handle_AI_response(call, role):

@@ -66,10 +66,10 @@ def load_menu_and_data(restaurant,role):
 
     # ---- 4. Dishes, each with its shared items and own ingredients -------
     dishes = []
-    sauces = []
+    
 
     for dish in static["dishes"]:
-
+        sauces = [] 
         for link in static["dish_n_shared_items"]:
 
             if link["dish_id"] == dish["id"]:
