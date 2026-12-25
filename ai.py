@@ -50,10 +50,17 @@ WEB_SEARCH_TOOL = {
 async def ASK_AI_funtion(call, role):
     request = {
         "model":"claude-sonnet-5-5",
-        "max_tokens": 1000,
-        "system": INSTRUCTIONS + "\n\nVOICE_Promt:\n" + VOICE_PROMT  + "\n\nMENU AND NOTES:\n"
-          + call["Static_Dynamic_Data"] + "\n\nDATABASE DESIGN:\n" + DB_DESIGN,
-        "messages": call["chat"],
+        "max_tokens": 400,
+        "system": [
+        {"type": "text",
+        "text": INSTRUCTIONS + VOICE_PROMT + DB_DESIGN,                 # same for every call,Cashed 1 Hour
+        "cache_control": {"type": "ephemeral", "ttl": "1h"}},                          
+
+        {"type": "text",
+        "text": "MENU AND NOTES:\n" + call["Static_Dynamic_Data"],      # same per restaurant, 5min cashed 
+        "cache_control": {"type": "ephemeral"}},                  
+        ],
+        "messages": call["chat"]                                        #conversations 
     }
 
     
@@ -61,7 +68,7 @@ async def ASK_AI_funtion(call, role):
     if role == "staff":
         request["tools"] = [WEB_SEARCH_TOOL, CHANGE_TOOL] 
 
-        return await claude.messages.create(**request)
+    return await claude.messages.create(**request)
 
 
 async def ASK_and_Handle_AI_response(call, role):

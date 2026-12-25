@@ -7,7 +7,11 @@ import json
 
 
 app = FastAPI()
-CALLS = {}                                      # conversation id -> restaurant, menu, chat
+CALLS = {}  #Conv_id : [resturent : 
+#                      role :                                   # conversation id -> restaurant, menu, chat
+#                      staic_dyynamic_data :
+#                      chat = [ ]
+#                     ]
 
 
 @app.post("/v1/chat/completions")
