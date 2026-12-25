@@ -50,13 +50,13 @@ WEB_SEARCH_TOOL = {
 async def ASK_AI_funtion(call, role):
     request = {
         "model":"claude-sonnet-5-5",
-        "max_tokens": 400,
+        "max_tokens": 1000,
         "system": INSTRUCTIONS + "\n\nVOICE_Promt:\n" + VOICE_PROMT  + "\n\nMENU AND NOTES:\n"
           + call["Static_Dynamic_Data"] + "\n\nDATABASE DESIGN:\n" + DB_DESIGN,
         "messages": call["chat"],
     }
 
-
+    
     request["tools"] = [WEB_SEARCH_TOOL]                     # customers
     if role == "staff":
         request["tools"] = [WEB_SEARCH_TOOL, CHANGE_TOOL] 

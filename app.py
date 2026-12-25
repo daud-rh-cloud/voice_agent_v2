@@ -23,16 +23,16 @@ async def turn(request: Request):
         role = "staff"                                        # test number for now
         restaurant = find_restaurant(phone_number=nummer)
         Static_Dynamic_Data = load_menu_and_data(restaurant=restaurant, role=role )
-        CALLS[conv_id] = {"restaurant": restaurant, "Static_Dynamic_Data": Static_Dynamic_Data, "chat": []}
+        CALLS[conv_id] = {"restaurant": restaurant, "role" : role, "Static_Dynamic_Data": Static_Dynamic_Data, "chat": []}
 
-        answer = f"Hej och välkommen till {restaurant}!"
+        answer = f"Hejsan välkommen till {restaurant}!...hur kan jag hjälpa dig?"
         CALLS[conv_id]["chat"].append({"role": "user", "content": user_text})
         CALLS[conv_id]["chat"].append({"role": "assistant", "content": answer})
 
     else:
         # ---- EXISTING conversation: add the caller's line, ask the AI ----
         CALLS[conv_id]["chat"].append({"role": "user", "content": user_text})
-        answer = await ASK_and_Handle_AI_response(CALLS[conv_id], role)   # adds its reply to the chat itself
+        answer = await ASK_and_Handle_AI_response(CALLS[conv_id],role= CALLS[conv_id]["role"])   # adds its reply to the chat itself
 
         print (json.dumps(CALLS[conv_id],indent=2))
     return stream_answer(answer)                              # 3. back to ElevenLabs
