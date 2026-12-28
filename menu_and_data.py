@@ -142,8 +142,10 @@ def load_menu_and_data(restaurant,role):
 
 
 
-
-
     result = {"restaurant": restaurant, "dishes": dishes,
             "shared_items": shared_items, "notes": notes}
+    with open("data.txt","w") as f : 
+        f.write(json.dumps(result,ensure_ascii=True,indent=2))
+
+
     return (json.dumps(result,ensure_ascii=False))
