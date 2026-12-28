@@ -1,5 +1,5 @@
 Adult male 20 years old swedish accecnt  medium-low pitch around 112 Hz, mostly moving between 100
-and 140 Hz. [ACCENT] accent, speaking [LANGUAGE]. Warm, slightly dark
+and 140 Hz. [skane] accent, speaking [Svenska]. Warm, slightly dark
 tone with soft treble and a light natural roughness, not polished or
 announcer-like. Calm, conversational and thoughtful. Relaxed to moderate
 pace, in short bursts of 1 to 5 seconds separated by clear pauses. Starts

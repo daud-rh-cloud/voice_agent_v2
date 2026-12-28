@@ -1,7 +1,7 @@
 """ai.py: everything that talks to Claude."""
 import json
 import anthropic
-from db import send_sql
+from db import send_sql, save_order
 import os 
 from dotenv import load_dotenv
 
@@ -38,13 +38,39 @@ CHANGE_TOOL = {
         "required": ["database", "sql"],
     },
 }
+SUBMIT_ORDER_TOOL = {
+    "name": "submit_order",
+    "description": (
+        "Save the caller's order. Use it ONLY when the conversation shows the full order was "
+        "read back and the caller said yes. Use the exact dish names from the menu JSON. "
+        "Don't send prices: the system takes them from the database. "
+        "The result is the order number and total, or an error to fix."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "customer_name": {"type": "string"},
+            "items": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "dish": {"type": "string"},
+                        "quantity": {"type": "integer", "minimum": 1},
+                        "without": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["dish", "quantity"],
+                },
+            },
+        },
+        "required": ["items"],
+    },
+}
 WEB_SEARCH_TOOL = {
     "type": "web_search_20250305",
     "name": "web_search",
     "max_uses": 2,                      # limit searches per answer: each one costs time and money
 }
-
-
 
 # Send everything to Claude. Returns Claude's response.
 async def ASK_AI_funtion(call, role):
@@ -62,14 +88,12 @@ async def ASK_AI_funtion(call, role):
         ],
         "messages": call["chat"]                                        #conversations 
     }
-
     
-    request["tools"] = [WEB_SEARCH_TOOL]                     # customers
+    request["tools"] = [SUBMIT_ORDER_TOOL, WEB_SEARCH_TOOL]                     # customers   
     if role == "staff":
-        request["tools"] = [WEB_SEARCH_TOOL, CHANGE_TOOL] 
+        request["tools"] = [CHANGE_TOOL,SUBMIT_ORDER_TOOL,WEB_SEARCH_TOOL] 
 
     return await claude.messages.create(**request)
-
 
 async def ASK_and_Handle_AI_response(call, role):
     for _ in range(5):                          # safety limit on tool rounds
@@ -90,7 +114,9 @@ async def ASK_and_Handle_AI_response(call, role):
         results = []                            # tool use: run each SQL
         for b in blocks:
             if b["type"] == "tool_use":
-                if b["input"].get("database") not in ("static", "dynamic"):
+                if b["name"] == "submit_order":                                    # save the order
+                    outcome = save_order(call["restaurant"], b["input"])
+                elif b["input"].get("database") not in ("static", "dynamic"):
                     outcome = "Refused: database must be static or dynamic"
                 else:
                     database = call["restaurant"] + "_" + b["input"]["database"]   # e.g. roma_static

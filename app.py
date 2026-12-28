@@ -99,12 +99,11 @@ async def incoming_call(request: Request):
 
     async with httpx.AsyncClient(timeout=10) as http:
         try:
-            restaurant = find_restaurant(called)
+            restaurant,role  = find_restaurant(called)
         except ValueError:                                       # unknown number: refuse the call
             await http.post(f"{LIVE_API}/{session_id}/reject", headers=AUTH, json={"status_code": 404})
             return {"ok": True}
 
-        role = "customer"                                        # staff: later, via its own number or a PIN
         menu = load_menu_and_data(restaurant, role)
 
         reply = await http.post(f"{LIVE_API}/{session_id}/accept", headers=AUTH, json={
@@ -159,7 +158,7 @@ async def sideband(session_id):
                         "delegation_id": event["delegation"]["id"],
                         "content": answer,
                     }))
-       # ====================================
+       #=====================================
 
                 elif kind == "session.closed":                   # the call is over
                     print("call ended:", session_id)
