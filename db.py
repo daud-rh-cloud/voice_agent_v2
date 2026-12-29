@@ -84,9 +84,6 @@ def save_order(restaurant, order,phone):
             if item.get("note"):
                 line += " - " + item["note"]
 
-            if item.get("note"):
-              line += " - " + item["note"]
-              lines.append(line)
     finally:
         conn.close()
 

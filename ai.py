@@ -9,9 +9,8 @@ load_dotenv(".env")
 
 claude = anthropic.AsyncAnthropic(api_key=os.environ.get("AI_API_KEY"))            # reads ANTHROPIC_API_KEY from the environment
 
-INSTRUCTIONS = open("instruction.md", encoding="utf-8").read()
+INSTRUCTIONS = open("Ai_instruction.md", encoding="utf-8").read()
 DB_DESIGN = open("databaseDegine.md", encoding="utf-8").read()
-VOICE_PROMT= open("voicepromt.md", encoding="utf-8").read()
 
 # What Claude may ask Python to do. Only sent on staff calls.
 CHANGE_TOOL = {
@@ -77,16 +76,16 @@ WEB_SEARCH_TOOL = {
 # Send everything to Claude. Returns Claude's response.
 async def ASK_AI_funtion(call, role,endcall):
     request = {
-        "model":"claude-sonnet-5-5",
+        "model": "claude-haiku-5-5" if endcall == "true" else "claude-sonnet-5-5",
         "max_tokens": 400,
         "system": [
         {"type": "text",
-        "text": INSTRUCTIONS + VOICE_PROMT + DB_DESIGN,                 # same for every call,Cashed 1 Hour
+        "text": INSTRUCTIONS + DB_DESIGN,                 # same for every call,Cashed 1 Hour
         "cache_control": {"type": "ephemeral", "ttl": "1h"}},                          
 
         {"type": "text",
         "text": "MENU AND NOTES:\n" + call["Static_Dynamic_Data"],      # same per restaurant, 5min cashed 
-        "cache_control": {"type": "ephemeral"}},                  
+        "cache_control": {"type": "ephemeral", "ttl": "1h"}},                   
         ],
         "messages": call["chat"]                                        #conversations 
     }

@@ -154,4 +154,4 @@ def load_menu_and_data(restaurant,role,phone ):
 
 
 
-    return (json.dumps(result,ensure_ascii=False))
+    return (json.dumps(result,ensure_ascii=False,separators=(",", ":")))
