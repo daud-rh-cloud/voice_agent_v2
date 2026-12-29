@@ -131,7 +131,6 @@ def add_to_transcript(call, who, text):
         call["transcript"] += "\n" + who + ": "
         call["last_speaker"] = who
     call["transcript"] += text
-
     
 # ---------------------------------------------------------------------------
 # Steps 4 and 5: follow the call, answer handed-over questions, clean up at the end.
