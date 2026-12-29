@@ -72,6 +72,7 @@ Examples of what this means in words:
 | `faq` | Common questions not about one dish | Parking, allergy policy, halal, children's portions |
 | `other` | Anything else | Notes for staff |
 | `conversations` | Summaries of earlier calls (staff calls only) | Never mention these to a customer |
+| `orders` | all the orders from castomer with there nummer 
 
 Notes can change what you say about a dish. If a note says "Vitsåsen är slut, erbjud aioli",
 offer aioli. A note with `valid_until` is only true until that time; expired notes are

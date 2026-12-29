@@ -107,6 +107,7 @@ Every table has: `id, topic, note, valid_until, updated_at`.
 | `faq` | Questions callers ask that are NOT about a specific dish | Parking, allergies policy, halal, children's portions |
 | `other` | Anything that fits nowhere else | Notes for staff, how to reach the kitchen |
 | `conversations` | Short summaries of earlier calls | Only visible on staff calls. Never tell a caller about another caller |
+| 'orders | All the castomers orders with there phone nummer 
 
 Choose the most specific table. "We close at 21 today" → `about`.
 "Lunch pizza 95 kr" → `menu_notes`. "Can I park outside?" → `faq`.

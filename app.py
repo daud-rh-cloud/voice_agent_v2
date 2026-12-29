@@ -98,7 +98,7 @@ async def incoming_call(request: Request):
 
     async with httpx.AsyncClient(timeout=10) as http:
         try:
-            restaurant,role  = find_restaurant(called)
+            restaurant,role  = find_restaurant(called)           #ROLE 
         except ValueError:                                       # unknown number: refuse the call
             await http.post(f"{LIVE_API}/{session_id}/reject", headers=AUTH, json={"status_code": 404})
             return {"ok": True}
@@ -109,7 +109,7 @@ async def incoming_call(request: Request):
             "session": {
                 "type": "live",
                 "model": LIVE_MODEL,
-                "instructions": build_instructions(menu),
+                "instructions": build_instructions(menu,role=role),
                 "audio": {"output": {"voice": LIVE_VOICE}},
                 "delegation": {"type": "client"},                # hard questions come to our backend
             }
@@ -131,6 +131,8 @@ def add_to_transcript(call, who, text):
         call["transcript"] += "\n" + who + ": "
         call["last_speaker"] = who
     call["transcript"] += text
+
+    
 # ---------------------------------------------------------------------------
 # Steps 4 and 5: follow the call, answer handed-over questions, clean up at the end.
 # ---------------------------------------------------------------------------

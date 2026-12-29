@@ -121,6 +121,9 @@ async def ASK_and_Handle_AI_response(call, role, endcall):
                         outcome = save_order(call["restaurant"], b["input"],phone=caller)
                     else:
                         outcome = "Refused: orders are saved after the call ends"
+                elif b["input"].get("database") not in ("static", "dynamic"):     # ← new, line 124
+                                    outcome = "Refused: database must be static or dynamic"
+
                 else:
                     database = call["restaurant"] + "_" + b["input"]["database"]   # e.g. roma_static
                     outcome = send_sql(database, b["input"].get("sql", ""))

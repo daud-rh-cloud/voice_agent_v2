@@ -4,7 +4,7 @@ import re
 from db import connect_to_database
 
 
-def load_menu_and_data(restaurant,role):
+def load_menu_and_data(restaurant,role,phone ):
     """Read <restaurant>_static, then <restaurant>_dynamic, and build the menu dict."""
 
     # The name becomes part of a database name, so only allow a-z and 0-9.
@@ -50,14 +50,15 @@ def load_menu_and_data(restaurant,role):
 
     for row in orders:
         row["time"] = str(row["time"])                        # dates can't go into JSON as they are
+    
+    notes["orders"] = orders
 
     for rows in notes.values():                               # dates can't go into JSON as they are
         for row in rows:
             if row["valid_until"] is not None:
                 row["valid_until"] = str(row["valid_until"])
 
-
-
+    
 
 
 
