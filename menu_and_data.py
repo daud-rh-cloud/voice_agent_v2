@@ -41,7 +41,7 @@ def load_menu_and_data(restaurant,role,phone ):
             cur.execute(f"SELECT id, topic, note, valid_until FROM {table} "
                         "WHERE valid_until IS NULL OR valid_until > NOW() ORDER BY id")
             notes[table] = cur.fetchall()
-
+ 
         cur.execute("SELECT id, name, dish, amount, note, time FROM orders "     # this caller's orders, last hour
                     "WHERE phone = %s AND time > NOW() - INTERVAL 1 HOUR ORDER BY id", (phone,))
         orders = cur.fetchall()
@@ -51,14 +51,14 @@ def load_menu_and_data(restaurant,role,phone ):
     for row in orders:
         row["time"] = str(row["time"])                        # dates can't go into JSON as they are
     
-    notes["orders"] = orders
+   
 
     for rows in notes.values():                               # dates can't go into JSON as they are
         for row in rows:
             if row["valid_until"] is not None:
                 row["valid_until"] = str(row["valid_until"])
 
-    
+    notes["orders"] = orders
 
 
 

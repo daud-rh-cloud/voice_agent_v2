@@ -75,7 +75,7 @@ WEB_SEARCH_TOOL = {
 }
 
 # Send everything to Claude. Returns Claude's response.
-async def ASK_AI_funtion(call, role,endcall,caller):
+async def ASK_AI_funtion(call, role,endcall):
     request = {
         "model":"claude-sonnet-5-5",
         "max_tokens": 400,
@@ -118,11 +118,11 @@ async def ASK_and_Handle_AI_response(call, role, endcall):
             if b["type"] == "tool_use":
                 if b["name"] == "submit_order":
                     if endcall == "true":
-                        outcome = save_order(call["restaurant"], b["input"],phone=caller)
+                        outcome = save_order(call["restaurant"], b["input"],phone=call["phone"])
                     else:
                         outcome = "Refused: orders are saved after the call ends"
                 elif b["input"].get("database") not in ("static", "dynamic"):     # ← new, line 124
-                                    outcome = "Refused: database must be static or dynamic"
+                         outcome = "Refused: database must be static or dynamic"
 
                 else:
                     database = call["restaurant"] + "_" + b["input"]["database"]   # e.g. roma_static
