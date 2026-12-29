@@ -75,7 +75,7 @@ WEB_SEARCH_TOOL = {
 }
 
 # Send everything to Claude. Returns Claude's response.
-async def ASK_AI_funtion(call, role,endcall):
+async def ASK_AI_funtion(call, role,endcall,caller):
     request = {
         "model":"claude-sonnet-5-5",
         "max_tokens": 400,
@@ -118,7 +118,7 @@ async def ASK_and_Handle_AI_response(call, role, endcall):
             if b["type"] == "tool_use":
                 if b["name"] == "submit_order":
                     if endcall == "true":
-                        outcome = save_order(call["restaurant"], b["input"])
+                        outcome = save_order(call["restaurant"], b["input"],phone=caller)
                     else:
                         outcome = "Refused: orders are saved after the call ends"
                 else:

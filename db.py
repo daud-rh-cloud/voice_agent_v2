@@ -57,7 +57,7 @@ def send_sql(database, sql):
 
 
 
-def save_order(restaurant, order):
+def save_order(restaurant, order,phone):
     conn = connect_to_database(restaurant + "_static")       # e.g. roma_static
     try:
         cur = conn.cursor(dictionary=True)
@@ -66,26 +66,35 @@ def save_order(restaurant, order):
         for item in order["items"]:
             cur.execute("SELECT price, can_order FROM dish_status WHERE dish = %s", (item["dish"],))
             row = cur.fetchone()
+
             if row is None:
                 return f"Error: no dish called {item['dish']}"
+            
             if not row["can_order"]:
                 return f"Error: {item['dish']} can't be ordered right now"
+            
             quantity = item.get("quantity", 1)
             total += row["price"] * quantity
             line = f"{quantity}x {item['dish']}"
+
             if item.get("without"):
                 line += " (utan " + ", ".join(item["without"]) + ")"
+
             lines.append(line)
             if item.get("note"):
                 line += " - " + item["note"]
+
+            if item.get("note"):
+              line += " - " + item["note"]
+              lines.append(line)
     finally:
         conn.close()
 
     conn = connect_to_database(restaurant + "_dynamic")      # e.g. roma_dynamic
     try:
         cur = conn.cursor()
-        cur.execute("INSERT INTO orders (name, dish, amount, note) VALUES (%s, %s, %s, %s)",
-                    (order.get("customer_name"), ", ".join(lines), total, order.get("note")))
+        cur.execute("INSERT INTO orders (name, dish, amount, note, phone) VALUES (%s, %s, %s, %s, %s)",
+                  (order.get("customer_name"), ", ".join(lines), total, order.get("note"), phone))
         conn.commit()
         return f"Saved: order {cur.lastrowid}, total {total} kr"
     finally:

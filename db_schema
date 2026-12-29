@@ -92,6 +92,13 @@ CREATE TABLE about (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB COMMENT='Facts about the restaurant: hours, payment, delivery';
 
+CREATE TABLE roma_dynamic.orders ( ...copy the CREATE TABLE orders from db_schema... );
+ALTER TABLE users.restaurants ADD role ENUM('customer','staff') NOT NULL DEFAULT 'customer';
+
+
+
+
+
 CREATE TABLE menu_notes    LIKE about;
 CREATE TABLE faq           LIKE about;
 CREATE TABLE conversations LIKE about;
