@@ -1,6 +1,6 @@
 """app.py: phone calls through OpenAI GPT-Live over SIP.
 
-One call, step by step:
+ step by step:
   1. Caller dials the restaurant's AI number -> SIP provider -> OpenAI.
   2. OpenAI POSTs a webhook to /openai/webhook              (incoming_call)
   3. We find the restaurant from the called number, load its menu, and
@@ -60,17 +60,14 @@ def number_from_sip_header(sip_headers, name):
     return None
 
 
-def build_instructions(menu_json):
-    """Everything GPT-Live needs to talk: how to sound, the rules, and the menu."""
+def build_instructions(menu_json, role):
     return (
-        "# HOW YOU SPEAK\n" + VOICE_PROMPT
-        + "\n\n# WHO YOU ARE AND RULES\n" + INSTRUCTIONS
+        INSTRUCTIONS
+        + "\n\n# HOW YOU SOUND\n" + VOICE_PROMPT
+        + "\n\n# HOW THE DATA WORKS\n" + db_degine_openai
+        + "\n\n# THIS CALL\nYou are talking with: " + role
         + "\n\n# MENU AND NOTES (JSON)\n" + menu_json
-        + "\n\n# DATABASE DEGINE AND WHEN TO ASK THE BACKEND\n" + db_degine_openai, 
-          "If you can't answer from the menu and notes, or the caller asks for something "
-          "to be changed, hand it to the backend and say its answer in your own words."
     )
-
 
 # ---------------------------------------------------------------------------
 # Steps 2 and 3: a call is coming in. Accept it with our settings.
@@ -95,6 +92,8 @@ async def incoming_call(request: Request):
 
     session_id = event["data"]["session_id"]
     called = number_from_sip_header(event["data"]["sip_headers"], "To")    # which restaurant was called
+    caller = number_from_sip_header(event["data"]["sip_headers"], "From") 
+
     print("incoming call:", session_id, "to", called)
 
     async with httpx.AsyncClient(timeout=10) as http:
@@ -104,7 +103,7 @@ async def incoming_call(request: Request):
             await http.post(f"{LIVE_API}/{session_id}/reject", headers=AUTH, json={"status_code": 404})
             return {"ok": True}
 
-        menu = load_menu_and_data(restaurant, role)
+        menu = load_menu_and_data(restaurant, role,phone=caller)
 
         reply = await http.post(f"{LIVE_API}/{session_id}/accept", headers=AUTH, json={
             "session": {
@@ -118,13 +117,20 @@ async def incoming_call(request: Request):
         print("accept:", reply.status_code, reply.text)          # 200 with an empty body = success
 
     if reply.status_code == 200:
-        CALLS[session_id] = {"restaurant": restaurant, "role": role,
-                             "Static_Dynamic_Data": menu, "chat": [], "caller_said": ""}
-        asyncio.create_task(sideband(session_id))                # step 4 runs in the background
+         CALLS[session_id] = {"restaurant": restaurant, "role": role,"phone": caller, 
+                             "Static_Dynamic_Data": menu, "chat": [], "caller_said": "",
+                             "transcript": "", "last_speaker": ""}
+         asyncio.create_task(sideband(session_id))                # step 4 runs in the background
 
     return {"ok": True}                                          # answer the webhook
 
 
+
+def add_to_transcript(call, who, text):
+    if call["last_speaker"] != who:                  # new speaker: start a new line
+        call["transcript"] += "\n" + who + ": "
+        call["last_speaker"] = who
+    call["transcript"] += text
 # ---------------------------------------------------------------------------
 # Steps 4 and 5: follow the call, answer handed-over questions, clean up at the end.
 # ---------------------------------------------------------------------------
@@ -137,18 +143,20 @@ async def sideband(session_id):
             async for raw in ws:
                 event = json.loads(raw)
                 kind = event.get("type")
-
-                if kind == "session.input_transcript.delta":     # what the caller says, in pieces
+                                
+                if kind == "session.input_transcript.delta":         # customer
                     call["caller_said"] += event["delta"]
+                    add_to_transcript(call, "Caller", event["delta"])     # ← input goes into transcript
 
-        #===================================
-
+                elif kind == "session.output_transcript.delta":      # GPT-Live
+                    add_to_transcript(call, "Assistant", event["delta"])  # ← output goes into transcript
+                                    
                 elif kind == "session.delegation.created":       # GPT-Live asks our backend
                     question = call["caller_said"].strip() or "(the caller is waiting for an answer)"
                     call["caller_said"] = ""
                     call["chat"].append({"role": "user", "content": question})
 
-                    answer = await ASK_and_Handle_AI_response(call, call["role"])   # Claude + database
+                    answer = await ASK_and_Handle_AI_response(call, call["role"],endcall="false")  # Claude + database
                     print("backend answer:", answer)
 
 
@@ -168,9 +176,17 @@ async def sideband(session_id):
                     print("live error:", event)
     except Exception as e:                                       # never let one call crash the server
         print("sideband stopped:", session_id, repr(e))
-    finally:
-        CALLS.pop(session_id, None)                              # forget the call (save a summary here later)
-
+    
+    finally:                                                    #End of the call --> claude SUBMIT ORDER
+        try:
+            call["chat"].append({"role": "user", "content":
+                "The call has ended. Here is the whole call:\n" + call["transcript"]
+                + "\n\nIf the caller ordered food and said yes, use submit_order. If not, reply NO_ORDER."})
+            answer = await ASK_and_Handle_AI_response(call, call["role"], endcall="true")
+            print("end of call:", answer)
+        except Exception as e:
+            print("order check failed:", session_id, repr(e))
+        CALLS.pop(session_id, None)                              # forget the call
 
 
 

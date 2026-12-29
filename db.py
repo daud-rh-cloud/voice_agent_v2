@@ -76,6 +76,8 @@ def save_order(restaurant, order):
             if item.get("without"):
                 line += " (utan " + ", ".join(item["without"]) + ")"
             lines.append(line)
+            if item.get("note"):
+                line += " - " + item["note"]
     finally:
         conn.close()
 

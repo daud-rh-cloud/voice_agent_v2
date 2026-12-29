@@ -41,10 +41,11 @@ CHANGE_TOOL = {
 SUBMIT_ORDER_TOOL = {
     "name": "submit_order",
     "description": (
-        "Save the caller's order. Use it ONLY when the conversation shows the full order was "
-        "read back and the caller said yes. Use the exact dish names from the menu JSON. "
-        "Don't send prices: the system takes them from the database. "
-        "The result is the order number and total, or an error to fix."
+          "Only available after the call has ended. Use it only if the caller ordered food "
+        "and said yes to it."
+        "Use the exact dish names from the menu JSON. "
+        "Don't send prices: the system takes them from the database."
+         "If there is no order, don't use this tool. "
     ),
     "input_schema": {
         "type": "object",
@@ -58,6 +59,7 @@ SUBMIT_ORDER_TOOL = {
                         "dish": {"type": "string"},
                         "quantity": {"type": "integer", "minimum": 1},
                         "without": {"type": "array", "items": {"type": "string"}},
+                        "note": {"type": "string", "description": "Anything special for this dish  e.g. extra stark or allergi related notes"},
                     },
                     "required": ["dish", "quantity"],
                 },
@@ -73,7 +75,7 @@ WEB_SEARCH_TOOL = {
 }
 
 # Send everything to Claude. Returns Claude's response.
-async def ASK_AI_funtion(call, role):
+async def ASK_AI_funtion(call, role,endcall):
     request = {
         "model":"claude-sonnet-5-5",
         "max_tokens": 400,
@@ -89,15 +91,15 @@ async def ASK_AI_funtion(call, role):
         "messages": call["chat"]                                        #conversations 
     }
     
-    request["tools"] = [SUBMIT_ORDER_TOOL, WEB_SEARCH_TOOL]                     # customers   
+    request["tools"] = [SUBMIT_ORDER_TOOL, WEB_SEARCH_TOOL]
     if role == "staff":
-        request["tools"] = [CHANGE_TOOL,SUBMIT_ORDER_TOOL,WEB_SEARCH_TOOL] 
+        request["tools"] = [CHANGE_TOOL, SUBMIT_ORDER_TOOL, WEB_SEARCH_TOOL]
 
     return await claude.messages.create(**request)
 
-async def ASK_and_Handle_AI_response(call, role):
+async def ASK_and_Handle_AI_response(call, role, endcall):
     for _ in range(5):                          # safety limit on tool rounds
-        response = await ASK_AI_funtion(call, role)
+        response = await ASK_AI_funtion(call, role, endcall=endcall)
 
         # Claude's reply -> ADD TO CALLS[chat] (as plain dicts)
         blocks = []
@@ -114,10 +116,11 @@ async def ASK_and_Handle_AI_response(call, role):
         results = []                            # tool use: run each SQL
         for b in blocks:
             if b["type"] == "tool_use":
-                if b["name"] == "submit_order":                                    # save the order
-                    outcome = save_order(call["restaurant"], b["input"])
-                elif b["input"].get("database") not in ("static", "dynamic"):
-                    outcome = "Refused: database must be static or dynamic"
+                if b["name"] == "submit_order":
+                    if endcall == "true":
+                        outcome = save_order(call["restaurant"], b["input"])
+                    else:
+                        outcome = "Refused: orders are saved after the call ends"
                 else:
                     database = call["restaurant"] + "_" + b["input"]["database"]   # e.g. roma_static
                     outcome = send_sql(database, b["input"].get("sql", ""))

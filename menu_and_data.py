@@ -33,7 +33,6 @@ def load_menu_and_data(restaurant,role):
     note_tables = ["about", "menu_notes", "faq", "other"]
     if role == "staff":
         note_tables.append("conversations")                   # customers never see other calls
-
     conn = connect_to_database(restaurant + "_dynamic")
     try:
         cur = conn.cursor(dictionary=True)
@@ -42,8 +41,15 @@ def load_menu_and_data(restaurant,role):
             cur.execute(f"SELECT id, topic, note, valid_until FROM {table} "
                         "WHERE valid_until IS NULL OR valid_until > NOW() ORDER BY id")
             notes[table] = cur.fetchall()
+
+        cur.execute("SELECT id, name, dish, amount, note, time FROM orders "     # this caller's orders, last hour
+                    "WHERE phone = %s AND time > NOW() - INTERVAL 1 HOUR ORDER BY id", (phone,))
+        orders = cur.fetchall()
     finally:
         conn.close()
+
+    for row in orders:
+        row["time"] = str(row["time"])                        # dates can't go into JSON as they are
 
     for rows in notes.values():                               # dates can't go into JSON as they are
         for row in rows:
