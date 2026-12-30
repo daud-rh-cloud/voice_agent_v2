@@ -27,7 +27,7 @@ from openai import OpenAI
 load_dotenv(".env")                              # before the imports below read the environment
 
 from ai import ASK_and_Handle_AI_response        # noqa: E402
-from db import find_restaurant                   # noqa: E402
+from db import find_restaurant, is_staff         # noqa: E402
 from menu_and_data import load_menu_and_data     # noqa: E402
 
 app = FastAPI()
@@ -98,7 +98,10 @@ async def incoming_call(request: Request):
 
     async with httpx.AsyncClient(timeout=10) as http:
         try:
-            restaurant,role  = find_restaurant(called)           #ROLE 
+            restaurant  = find_restaurant(called)           #ROLE 
+
+            role = "staff" if is_staff(restaurant, caller) else "customer"   # owner's own phone = staff
+            
         except ValueError:                                       # unknown number: refuse the call
             await http.post(f"{LIVE_API}/{session_id}/reject", headers=AUTH, json={"status_code": 404})
             return {"ok": True}

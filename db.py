@@ -2,7 +2,7 @@
 import os
 from dotenv import load_dotenv 
 import mysql.connector
-
+import re
 
 
 
@@ -32,6 +32,31 @@ def find_restaurant(phone_number):
     if row is None:
         raise ValueError(f"No restaurant for number {phone_number}")
     return row["restaurant"], row["role"]
+
+
+
+def normalize_phone(number):
+    """'+46729347956' or '0729347956' -> '46729347956'. Same as in the portal."""
+    digits = re.sub(r"\D", "", number or "")
+    if digits.startswith("00"):
+        digits = digits[2:]
+    elif digits.startswith("0"):
+        digits = "46" + digits[1:]
+    return digits
+
+
+def is_staff(restaurant, caller):
+    """True if the caller's number is the restaurant owner's main phone."""
+    if not caller:
+        return False                                           # hidden number: never staff
+    conn = connect_to_database("users")
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM admins WHERE restaurant = %s AND mainphone = %s",
+                    (restaurant, normalize_phone(caller)))
+        return cur.fetchone() is not None
+    finally:
+        conn.close()
 
 
 # Run one SQL statement. Returns what MySQL answered.
