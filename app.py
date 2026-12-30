@@ -39,7 +39,7 @@ LIVE_API = "https://api.openai.com/v1/live/sessions"
 AUTH = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
 
 LIVE_MODEL = "gpt-live-1.2"
-LIVE_VOICE = "Nader"          # check the exact name or id with the </> button in the Live playground
+LIVE_VOICE = "Yaz"          # check the exact name or id with the </> button in the Live playground
 
 VOICE_PROMPT = open("voicepromt.md", encoding="utf-8").read()     # from the Live playground
 INSTRUCTIONS = open("instruction.md", encoding="utf-8").read()     # who the AI is, rules, order flow
@@ -75,7 +75,6 @@ def build_instructions(menu_json, role):
 @app.post("/openai/webhook")
 async def incoming_call(request: Request):
     raw = await request.body()                                   # the signature is checked on the RAW body
-
     try:
         openai_client.webhooks.unwrap(raw, request.headers)      # raises if it isn't really from OpenAI
     except Exception:
@@ -91,7 +90,8 @@ async def incoming_call(request: Request):
         return {"ok": True}                                      # another kind of event: nothing to do
 
     session_id = event["data"]["session_id"]
-    called = number_from_sip_header(event["data"]["sip_headers"], "To")    # which restaurant was called
+    called = number_from_sip_header(event["data"]["sip_headers"], "P-Called-Party-ID")
+    print ("sip headers:", event["data"]["sip_headers"])
     caller = number_from_sip_header(event["data"]["sip_headers"], "From") 
 
     print("incoming call:", session_id, "to", called)
