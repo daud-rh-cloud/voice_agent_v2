@@ -224,46 +224,10 @@ same between calls and can be cached.
 
 The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
 connect them to the rest of the world, and both are opened **from** the laptop.
-flowchart LR
-    caller(["📞 Caller"])
-    sip["☎️ Zadarma<br/>phone number"]
-    live["🗣️ OpenAI GPT-Live<br/>the voice"]
-    ngrok["🔁 ngrok<br/>reverse tunnel"]
-    app["💻 My laptop<br/>Python / FastAPI"]
-    claude["🧠 Claude<br/>backend brain"]
 
-    subgraph aws ["☁️ AWS private network"]
-        bastion["🛡️ Bastion<br/>WireGuard server"]
-        db[("🗄️ MySQL<br/>10.0.1.84")]
-    end
 
-    caller -->|"call"| sip
-    sip -->|"SIP over TLS"| live
-    live -->|"webhook"| ngrok
-    ngrok -->|"tunnel"| app
-    app <-->|"API"| claude
-    app ==>|"WireGuard VPN"| bastion
-    bastion --> db
+<img width="1259" height="205" alt="image" src="https://github.com/user-attachments/assets/a0e536fb-b16c-4b51-aa73-2a1245e851e4" />
 
-    classDef phone   fill:#7c3aed,stroke:#c4b5fd,color:#ffffff,stroke-width:2px
-    classDef openai  fill:#059669,stroke:#6ee7b7,color:#ffffff,stroke-width:2px
-    classDef tunnel  fill:#2563eb,stroke:#93c5fd,color:#ffffff,stroke-width:2px
-    classDef laptop  fill:#ea580c,stroke:#fdba74,color:#ffffff,stroke-width:2px
-    classDef brain   fill:#be185d,stroke:#f9a8d4,color:#ffffff,stroke-width:2px
-    classDef vpn     fill:#0d9488,stroke:#5eead4,color:#ffffff,stroke-width:2px
-    classDef data    fill:#dc2626,stroke:#fca5a5,color:#ffffff,stroke-width:2px
-
-    class caller,sip phone
-    class live openai
-    class ngrok tunnel
-    class app laptop
-    class claude brain
-    class bastion vpn
-    class db data
-    style aws fill:#111827,stroke:#f59e0b,stroke-width:2px,color:#fbbf24
-
-    linkStyle 2,3 stroke:#60a5fa,stroke-width:3px
-    linkStyle 5,6 stroke:#2dd4bf,stroke-width:4px
 
 
 ## 5. Customer or staff
