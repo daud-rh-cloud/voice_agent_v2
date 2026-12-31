@@ -22,7 +22,7 @@ flowchart LR
     end
 
     subgraph openai ["OpenAI"]
-        live["GPT-Live<br/>voice: Nader<br/>talks with the caller"]
+        live["GPT-Live<br/>voice: Yaz<br/>talks with the caller"]
     end
 
     subgraph server ["Our server: Python / FastAPI"]
@@ -202,58 +202,6 @@ erDiagram
 
 `notes` in the diagram stands for the five note tables, which all have the same columns.
 
-## Network and infrastructure
-
-The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
-connect them to the rest of the world, and both are opened **from** the laptop.
-
-flowchart LR
-    subgraph internet ["Internet"]
-        zadarma["Zadarma<br/>SIP provider"]
-        openai["OpenAI<br/>api.openai.com<br/>sip.api.openai.com"]
-        ngrok["ngrok edge<br/>https://&lt;id&gt;.ngrok-free.app"]
-        anthropic["Anthropic<br/>api.anthropic.com"]
-    end
-
-    subgraph home ["Home network: NAT router, no open ports"]
-        subgraph laptop ["Laptop"]
-            agent["ngrok agent"]
-            app["FastAPI<br/>127.0.0.1:8000"]
-            wg0["WireGuard<br/>interface wg0"]
-        end
-    end
-
-    subgraph vpc ["AWS VPC"]
-        subgraph pub ["Public subnet"]
-            bastion["Bastion<br/>WireGuard endpoint"]
-        end
-        subgraph priv ["Private subnet"]
-            mysql[("MySQL<br/>10.0.1.84:3306<br/>no public IP")]
-        end
-    end
-
-    zadarma <-->|"SIP/TLS 5061<br/>+ SRTP"| openai
-    openai -->|"1 webhook"| ngrok
-    ngrok -->|"2 back down the tunnel<br/>the agent opened"| agent
-    agent -->|"3 localhost"| app
-    app -->|"HTTPS + WSS<br/>outbound"| openai
-    app -->|"HTTPS<br/>outbound"| anthropic
-    app -->|"TCP 3306"| wg0
-    wg0 ==>|"encrypted UDP"| bastion
-    bastion -->|"TCP 3306<br/>inside the VPC"| mysql
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## 4. Customer or staff
 
@@ -306,3 +254,113 @@ same between calls and can be cached.
 | `OPENAI_WEBHOOK_SECRET` | checking that a webhook really comes from OpenAI |
 | `AI_API_KEY` | Claude |
 | `DB_HOST`, `DB_USER`, `DB_PASS` | MySQL |
+
+
+## 7. Network and infrastructure
+
+The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
+connect them to the rest of the world, and both are opened **from** the laptop.
+
+```mermaid
+flowchart LR
+    subgraph internet ["Internet"]
+        zadarma["Zadarma<br/>SIP provider"]
+        openai["OpenAI<br/>api.openai.com<br/>sip.api.openai.com"]
+        ngrok["ngrok edge<br/>https://&lt;id&gt;.ngrok-free.app"]
+        anthropic["Anthropic<br/>api.anthropic.com"]
+    end
+
+    subgraph home ["Home network: NAT router, no open ports"]
+        subgraph laptop ["Laptop"]
+            agent["ngrok agent"]
+            app["FastAPI<br/>127.0.0.1:8000"]
+            wg0["WireGuard<br/>interface wg0"]
+        end
+    end
+
+    subgraph vpc ["AWS VPC"]
+        subgraph pub ["Public subnet"]
+            bastion["Bastion<br/>WireGuard endpoint"]
+        end
+        subgraph priv ["Private subnet"]
+            mysql[("MySQL<br/>10.0.1.84:3306<br/>no public IP")]
+        end
+    end
+
+    zadarma <-->|"SIP/TLS 5061<br/>+ SRTP"| openai
+    openai -->|"1 webhook"| ngrok
+    ngrok -->|"2 back down the tunnel<br/>the agent opened"| agent
+    agent -->|"3 localhost"| app
+    app -->|"HTTPS + WSS<br/>outbound"| openai
+    app -->|"HTTPS<br/>outbound"| anthropic
+    app -->|"TCP 3306"| wg0
+    wg0 ==>|"encrypted UDP"| bastion
+    bastion -->|"TCP 3306<br/>inside the VPC"| mysql
+```
+
+### Every connection
+
+| From → to | Protocol | Who opens it | Encrypted | Why |
+|---|---|---|---|---|
+| Zadarma ↔ OpenAI | SIP over TLS (5061), SRTP audio | Zadarma | yes | The phone call itself. Never touches the laptop |
+| OpenAI → ngrok → laptop | HTTPS webhook | OpenAI, then through the tunnel | yes to ngrok, then inside the tunnel | "A call is coming". The only thing that comes *in* |
+| Laptop → ngrok | TLS tunnel | the laptop, at start | yes | Gives the laptop a public URL without opening a port |
+| Laptop → OpenAI | HTTPS (accept / reject / hangup), WSS (sideband) | the laptop | yes | Control the call, read the transcript, answer handovers |
+| Laptop → Anthropic | HTTPS | the laptop | yes | Claude: answers, tools, the order check |
+| Laptop → bastion | WireGuard (UDP) | the laptop | yes | A private tunnel into the VPC |
+| Bastion → MySQL | TCP 3306, inside the VPC | the bastion forwards the laptop's traffic | inside the VPC | The database. Only reachable from inside |
+
+<!-- Confirm before publishing: WireGuard UDP port on the bastion (51820 is the default),
+     the VPC range in the laptop's AllowedIPs, and that MySQL's security group allows
+     3306 only from the bastion. -->
+
+### Why a reverse tunnel (ngrok)
+
+My laptop is behind a home router that does NAT: it has a private IP, and the router drops
+any connection that starts from the internet. OpenAI needs to *send* me a webhook, so it
+needs an address it can reach.
+
+The ngrok agent on the laptop opens an **outbound** TLS connection to ngrok's servers and
+keeps it open. ngrok gives that connection a public HTTPS URL. When OpenAI posts to the URL,
+ngrok sends the request back down the already-open tunnel to `localhost:8000`.
+The router allows it, because from its point of view it is the reply to a connection the
+laptop started.
+
+The URL is public, so anyone could post to it. That's why `app.py` checks every webhook's
+signature with `OPENAI_WEBHOOK_SECRET` and ignores anything that isn't signed by OpenAI.
+
+### Why WireGuard to a bastion
+
+The database has only a private IP (`10.0.1.84`), so nothing on the internet can reach it:
+not even me, directly. The bastion is the one machine in the VPC with a public IP.
+
+- The laptop's WireGuard config lists the VPC's private range under `AllowedIPs`, so any
+  packet to `10.0.1.x` goes into the encrypted tunnel instead of out to the internet.
+- The bastion receives the packets and forwards them into the private subnet.
+- To the Python code it looks like a normal local connection: `DB_HOST=10.0.1.84`.
+
+Only WireGuard's UDP port is open on the bastion. Without the right key, it doesn't even
+answer, so a port scan sees nothing.
+
+### What happens when a part is down
+
+| Down | Effect |
+|---|---|
+| WireGuard tunnel | No database: the app can't find the restaurant, so the call isn't answered |
+| ngrok | OpenAI can't deliver the webhook, so the call isn't answered |
+| Laptop / app | Same as ngrok |
+| Anthropic | The call still works for menu questions. Handovers and the order check fail, and the order isn't saved |
+| OpenAI | No calls at all |
+
+Every row except Anthropic stops calls completely. That's the main reason to move the app
+into the VPC: it removes ngrok, WireGuard and the laptop from the list.
+
+### Check it yourself
+
+```bash
+wg show                          # is the tunnel up, and when was the last handshake?
+ip route get 10.0.1.84           # does traffic to the database go through wg0?
+nc -zv 10.0.1.84 3306            # can I reach MySQL through the tunnel?
+curl -s localhost:8000/health    # is the app running?
+curl -s localhost:4040/api/tunnels   # what public URL does ngrok have right now?
+```
