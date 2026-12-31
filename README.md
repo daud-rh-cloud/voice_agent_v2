@@ -203,33 +203,6 @@ erDiagram
 `notes` in the diagram stands for the five note tables, which all have the same columns.
 
 
-## 4. Customer or staff
-
-| | Customer | Staff |
-|---|---|---|
-| Who | anyone else | the owner's main phone (`admins.mainphone`) * |
-| GPT-Live gets | menu + notes + this caller's orders | the same + `conversations` |
-| Claude's tools | `submit_order`, `web_search` | + `change_database` (SQL on static/dynamic) |
-| Can change the menu | no | yes, by voice |
-
-Python decides the role, never the AI. A caller can't talk their way into staff mode.
-
-
-## 5. Files
-
-| File | Job |
-|---|---|
-| `app.py` | FastAPI app. Webhook from OpenAI, accept/reject the call, sideband WebSocket, end-of-call order check |
-| `ai.py` | Talks to Claude. Tool loop for `change_database`, `submit_order`, `web_search` |
-| `db.py` | All SQL: `find_restaurant`, `send_sql`, `save_order` |
-| `menu_and_data.py` | Reads both databases and builds the menu JSON that both AIs read |
-| `instruction.md` | GPT-Live: who it is, the rules, how to take an order |
-| `voicepromt.md` | GPT-Live: how the voice should sound |
-| `db_degine_openai.md` | GPT-Live: how to read the menu JSON, and when to hand over to the backend |
-| `Ai_instruction.md` | Claude: its role as the backend |
-| `databaseDegine.md` | Claude: how the database works, with SQL examples for staff changes |
-| `db_schema` | SQL to create a restaurant's two databases |
-
 ### What each AI reads
 
 ```mermaid
@@ -246,17 +219,8 @@ The parts that never change come first and the menu comes last, so the start sta
 same between calls and can be cached.
 
 
-## 6. Secrets and settings (`.env`, never committed)
 
-| Name | For |
-|---|---|
-| `OPENAI_API_KEY` | GPT-Live: accept, sideband |
-| `OPENAI_WEBHOOK_SECRET` | checking that a webhook really comes from OpenAI |
-| `AI_API_KEY` | Claude |
-| `DB_HOST`, `DB_USER`, `DB_PASS` | MySQL |
-
-
-## 7. Network and infrastructure
+## 4. Network and infrastructure
 
 The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
 connect them to the rest of the world, and both are opened **from** the laptop.
@@ -297,6 +261,41 @@ flowchart LR
     wg0 ==>|"encrypted UDP"| bastion
     bastion -->|"TCP 3306<br/>inside the VPC"| mysql
 ```
+
+
+
+
+## 5. Customer or staff
+
+| | Customer | Staff |
+|---|---|---|
+| Who | anyone else | the owner's main phone (`admins.mainphone`) * |
+| GPT-Live gets | menu + notes + this caller's orders | the same + `conversations` |
+| Claude's tools | `submit_order`, `web_search` | + `change_database` (SQL on static/dynamic) |
+| Can change the menu | no | yes, by voice |
+
+Python decides the role, never the AI. A caller can't talk their way into staff mode.
+
+
+## 6. Files
+
+| File | Job |
+|---|---|
+| `app.py` | FastAPI app. Webhook from OpenAI, accept/reject the call, sideband WebSocket, end-of-call order check |
+| `ai.py` | Talks to Claude. Tool loop for `change_database`, `submit_order`, `web_search` |
+| `db.py` | All SQL: `find_restaurant`, `send_sql`, `save_order` |
+| `menu_and_data.py` | Reads both databases and builds the menu JSON that both AIs read |
+| `instruction.md` | GPT-Live: who it is, the rules, how to take an order |
+| `voicepromt.md` | GPT-Live: how the voice should sound |
+| `db_degine_openai.md` | GPT-Live: how to read the menu JSON, and when to hand over to the backend |
+| `Ai_instruction.md` | Claude: its role as the backend |
+| `databaseDegine.md` | Claude: how the database works, with SQL examples for staff changes |
+| `db_schema` | SQL to create a restaurant's two databases |
+
+
+
+
+
 
 ### Every connection
 
@@ -342,20 +341,7 @@ not even me, directly. The bastion is the one machine in the VPC with a public I
 Only WireGuard's UDP port is open on the bastion. Without the right key, it doesn't even
 answer, so a port scan sees nothing.
 
-### What happens when a part is down
 
-| Down | Effect |
-|---|---|
-| WireGuard tunnel | No database: the app can't find the restaurant, so the call isn't answered |
-| ngrok | OpenAI can't deliver the webhook, so the call isn't answered |
-| Laptop / app | Same as ngrok |
-| Anthropic | The call still works for menu questions. Handovers and the order check fail, and the order isn't saved |
-| OpenAI | No calls at all |
-
-Every row except Anthropic stops calls completely. That's the main reason to move the app
-into the VPC: it removes ngrok, WireGuard and the laptop from the list.
-
-### Check it yourself
 
 ```bash
 wg show                          # is the tunnel up, and when was the last handshake?
