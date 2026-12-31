@@ -224,8 +224,13 @@ same between calls and can be cached.
 
 The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
 connect them to the rest of the world, and both are opened **from** the laptop.
-
-
+flowchart LR
+    caller(["📞 Caller"])
+    sip["☎️ Zadarma<br/>phone number"]
+    live["🗣️ OpenAI GPT-Live<br/>the voice"]
+    ngrok["🔁 ngrok<br/>reverse tunnel"]
+    app["💻 My laptop<br/>Python / FastAPI"]
+    claude["🧠 Claude<br/>backend brain"]
 
     subgraph aws ["☁️ AWS private network"]
         bastion["🛡️ Bastion<br/>WireGuard server"]
