@@ -202,6 +202,58 @@ erDiagram
 
 `notes` in the diagram stands for the five note tables, which all have the same columns.
 
+## Network and infrastructure
+
+The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
+connect them to the rest of the world, and both are opened **from** the laptop.
+
+flowchart LR
+    subgraph internet ["Internet"]
+        zadarma["Zadarma<br/>SIP provider"]
+        openai["OpenAI<br/>api.openai.com<br/>sip.api.openai.com"]
+        ngrok["ngrok edge<br/>https://&lt;id&gt;.ngrok-free.app"]
+        anthropic["Anthropic<br/>api.anthropic.com"]
+    end
+
+    subgraph home ["Home network: NAT router, no open ports"]
+        subgraph laptop ["Laptop"]
+            agent["ngrok agent"]
+            app["FastAPI<br/>127.0.0.1:8000"]
+            wg0["WireGuard<br/>interface wg0"]
+        end
+    end
+
+    subgraph vpc ["AWS VPC"]
+        subgraph pub ["Public subnet"]
+            bastion["Bastion<br/>WireGuard endpoint"]
+        end
+        subgraph priv ["Private subnet"]
+            mysql[("MySQL<br/>10.0.1.84:3306<br/>no public IP")]
+        end
+    end
+
+    zadarma <-->|"SIP/TLS 5061<br/>+ SRTP"| openai
+    openai -->|"1 webhook"| ngrok
+    ngrok -->|"2 back down the tunnel<br/>the agent opened"| agent
+    agent -->|"3 localhost"| app
+    app -->|"HTTPS + WSS<br/>outbound"| openai
+    app -->|"HTTPS<br/>outbound"| anthropic
+    app -->|"TCP 3306"| wg0
+    wg0 ==>|"encrypted UDP"| bastion
+    bastion -->|"TCP 3306<br/>inside the VPC"| mysql
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ## 4. Customer or staff
 
