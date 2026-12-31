@@ -225,44 +225,40 @@ same between calls and can be cached.
 The app runs on my laptop. The database runs in AWS, in a private subnet. Two tunnels
 connect them to the rest of the world, and both are opened **from** the laptop.
 
-```mermaid
-flowchart LR
-    subgraph internet ["Internet"]
-        zadarma["Zadarma<br/>SIP provider"]
-        openai["OpenAI<br/>api.openai.com<br/>sip.api.openai.com"]
-        ngrok["ngrok edge<br/>https://&lt;id&gt;.ngrok-free.app"]
-        anthropic["Anthropic<br/>api.anthropic.com"]
+
+
+    subgraph aws ["☁️ AWS private network"]
+        bastion["🛡️ Bastion<br/>WireGuard server"]
+        db[("🗄️ MySQL<br/>10.0.1.84")]
     end
 
-    subgraph home ["Home network: NAT router, no open ports"]
-        subgraph laptop ["Laptop"]
-            agent["ngrok agent"]
-            app["FastAPI<br/>127.0.0.1:8000"]
-            wg0["WireGuard<br/>interface wg0"]
-        end
-    end
+    caller -->|"call"| sip
+    sip -->|"SIP over TLS"| live
+    live -->|"webhook"| ngrok
+    ngrok -->|"tunnel"| app
+    app <-->|"API"| claude
+    app ==>|"WireGuard VPN"| bastion
+    bastion --> db
 
-    subgraph vpc ["AWS VPC"]
-        subgraph pub ["Public subnet"]
-            bastion["Bastion<br/>WireGuard endpoint"]
-        end
-        subgraph priv ["Private subnet"]
-            mysql[("MySQL<br/>10.0.1.84:3306<br/>no public IP")]
-        end
-    end
+    classDef phone   fill:#7c3aed,stroke:#c4b5fd,color:#ffffff,stroke-width:2px
+    classDef openai  fill:#059669,stroke:#6ee7b7,color:#ffffff,stroke-width:2px
+    classDef tunnel  fill:#2563eb,stroke:#93c5fd,color:#ffffff,stroke-width:2px
+    classDef laptop  fill:#ea580c,stroke:#fdba74,color:#ffffff,stroke-width:2px
+    classDef brain   fill:#be185d,stroke:#f9a8d4,color:#ffffff,stroke-width:2px
+    classDef vpn     fill:#0d9488,stroke:#5eead4,color:#ffffff,stroke-width:2px
+    classDef data    fill:#dc2626,stroke:#fca5a5,color:#ffffff,stroke-width:2px
 
-    zadarma <-->|"SIP/TLS 5061<br/>+ SRTP"| openai
-    openai -->|"1 webhook"| ngrok
-    ngrok -->|"2 back down the tunnel<br/>the agent opened"| agent
-    agent -->|"3 localhost"| app
-    app -->|"HTTPS + WSS<br/>outbound"| openai
-    app -->|"HTTPS<br/>outbound"| anthropic
-    app -->|"TCP 3306"| wg0
-    wg0 ==>|"encrypted UDP"| bastion
-    bastion -->|"TCP 3306<br/>inside the VPC"| mysql
-```
+    class caller,sip phone
+    class live openai
+    class ngrok tunnel
+    class app laptop
+    class claude brain
+    class bastion vpn
+    class db data
+    style aws fill:#111827,stroke:#f59e0b,stroke-width:2px,color:#fbbf24
 
-
+    linkStyle 2,3 stroke:#60a5fa,stroke-width:3px
+    linkStyle 5,6 stroke:#2dd4bf,stroke-width:4px
 
 
 ## 5. Customer or staff
