@@ -226,7 +226,7 @@ The app runs on my laptop. The database runs in AWS, in a private subnet. Two tu
 connect them to the rest of the world, and both are opened **from** the laptop.
 
 
-<img width="1259" height="205" alt="image" src="https://github.com/user-attachments/assets/a0e536fb-b16c-4b51-aa73-2a1245e851e4" />
+<img width="1568" height="260" alt="image" src="https://github.com/user-attachments/assets/2790d0b3-e2fe-47fa-b56b-ad9343042e17" />
 
 
 
